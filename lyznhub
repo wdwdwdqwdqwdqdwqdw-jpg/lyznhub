@@ -1,0 +1,704 @@
+local repo = "https://raw.githubusercontent.com/deividcomsono/Obsidian/main/"
+getgenv().Library = loadstring(game:HttpGet(repo .. "Library.lua"))()
+getgenv().ThemeManager = loadstring(game:HttpGet(repo .. "addons/ThemeManager.lua"))()
+getgenv().SaveManager = loadstring(game:HttpGet(repo .. "addons/SaveManager.lua"))()
+ThemeManager:SetLibrary(Library)
+SaveManager:SetLibrary(Library)
+SaveManager:IgnoreThemeSettings()
+SaveManager:SetIgnoreIndexes({"MenuKeybind"})
+getgenv().Window = Library:CreateWindow({
+    Title = "lyzn hub-paid",
+    Footer = "lyzn hub",
+    ShowCustomCursor = false,
+})
+
+getgenv().Tabs = {
+    Main = Window:AddTab("Main", "user"),
+    misc = Window:AddTab("Misc", "settings"),
+    Settings = Window:AddTab("UI Settings", "settings"),
+}
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+
+
+-- Unlock All GroupBox (Main Tab)
+local UnlockGroupBox = Tabs.Main:AddLeftGroupbox("Unlock All")
+
+UnlockGroupBox:AddButton("Unlock All Items", function()
+    local LocalPlayer = Players.LocalPlayer
+    local profile = LocalPlayer:WaitForChild("Profile")
+    local inventory = profile:WaitForChild("Inventory")
+    local clothingAssets = ReplicatedStorage:WaitForChild("ClothingAssets")
+
+    -- Clear current inventory
+    for _, item in ipairs(inventory:GetChildren()) do
+        item:Destroy()
+    end
+
+    -- Clone all assets into inventory
+    for _, asset in ipairs(clothingAssets:GetChildren()) do
+        asset:Clone().Parent = inventory
+    end
+
+    Library:Notify({
+        Title = "Unlock All",
+        Content = "All clothing items unlocked!",
+        Duration = 3
+    })
+end)
+
+
+
+-- Infinite Stamina (Main Tab)
+local StaminaGroupBox = Tabs.Main:AddRightGroupbox("Stamina")
+
+getgenv().infStamina = false
+local maxStaminaValue = 100 -- you can change this if the game uses a different cap
+
+local function handleInfStamina()
+    local player = Players.LocalPlayer
+    while infStamina do
+        -- Try common places stamina might exist
+        if player:FindFirstChild("Stamina") then
+            player.Stamina.Value = maxStaminaValue
+        elseif player:FindFirstChild("Values") and player.Values:FindFirstChild("Stamina") then
+            player.Values.Stamina.Value = maxStaminaValue
+        else
+            player:SetAttribute("Stamina", maxStaminaValue)
+        end
+        task.wait(0.05)
+    end
+end
+
+StaminaGroupBox:AddToggle("infStaminaToggle", {
+    Text = "Infinite Stamina",
+    Default = false,
+    Callback = function(value)
+        infStamina = value
+        if value then
+            task.spawn(handleInfStamina)
+        end
+    end,
+})
+
+StaminaGroupBox:AddSlider("staminaMaxSlider", {
+    Text = "Stamina Cap",
+    Default = 100,
+    Min = 50,
+    Max = 500,
+    Rounding = 0,
+    Callback = function(value)
+        maxStaminaValue = value
+    end,
+})
+
+
+-- Spinbot GroupBox in Misc tab
+local SpinGroupBox = Tabs.Main:AddLeftGroupbox("Spinbot")
+getgenv().spinStrength = 10
+getgenv().spinConnection = nil
+getgenv().spinAngle = 0
+getgenv().spinEnabled = false
+
+-- Slider to adjust Spinbot strength
+SpinGroupBox:AddSlider("spinStrengthSlider", {
+    Text = "Spinbot Strength",
+    Default = 10,
+    Min = 1,
+    Max = 30,
+    Rounding = 0,
+    Callback = function(value)
+        spinStrength = value
+    end,
+})
+
+-- Function to toggle Spinbot
+local function toggleSpinbot()
+    local player = game:GetService("Players").LocalPlayer
+    local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+    spinEnabled = not spinEnabled -- toggle state
+
+    if spinEnabled then
+        spinConnection = game:GetService("RunService").RenderStepped:Connect(function(deltaTime)
+            if hrp then
+                spinAngle = spinAngle + (spinStrength * deltaTime)
+                hrp.CFrame = CFrame.new(hrp.Position) * CFrame.Angles(0, spinAngle, 0)
+            end
+        end)
+    else
+        if spinConnection then
+            spinConnection:Disconnect()
+            spinConnection = nil
+        end
+        spinAngle = 0
+    end
+end
+
+-- Listen for keyboard or controller input
+local UserInputService = game:GetService("UserInputService")
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+
+    -- Keyboard L key
+    if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == Enum.KeyCode.L then
+        toggleSpinbot()
+    end
+
+    -- Controller R1
+    if input.UserInputType == Enum.UserInputType.Gamepad1 and input.KeyCode == Enum.KeyCode.ButtonR1 then
+        toggleSpinbot()
+    end
+end)
+
+-- Optional: Label to show toggle instructions
+SpinGroupBox:AddLabel("Press L (PC) or R1 (Controller) to toggle Spinbot")
+
+
+
+-- Auto Green
+local AutoGroupBox = Tabs.Main:AddLeftGroupbox("Auto green")
+getgenv().autogreen = false
+getgenv().greenConnection = nil
+
+local function newAutoGreen()
+    while autogreen do
+        local player = game:GetService("Players").LocalPlayer
+        if not player then task.wait(0.5) continue end
+        
+        local character = player.Character
+        if not character then character = player.CharacterAdded:Wait() end
+        
+        local shotMeter = character:FindFirstChild("ShotMeter")
+        if not shotMeter then task.wait(0.5) continue end
+        
+        local shootEvent = game:GetService("ReplicatedStorage").Events.Shoot
+        
+        if greenConnection then greenConnection:Disconnect() end
+        
+        greenConnection = shotMeter:GetPropertyChangedSignal("Enabled"):Connect(function()
+            if shotMeter.Enabled then
+                task.wait(0.05)
+                for i = 1, 3 do
+                    shootEvent:FireServer(false, -0.98, true)
+                    task.wait(0.02)
+                end
+            end
+        end)
+        
+        task.wait(0.1)
+    end
+end
+
+AutoGroupBox:AddToggle("autogreenToggle", {
+    Text = "full Green",
+    Default = false,
+    Callback = function(value)
+        autogreen = value
+        if value then
+            task.spawn(newAutoGreen)
+        elseif greenConnection then
+            greenConnection:Disconnect()
+            greenConnection = nil
+        end
+    end,
+})
+
+-- Anti OOB
+local AntiGroupBox = Tabs.Main:AddRightGroupbox("Anti")
+getgenv().antioob = false
+getgenv().originalBorders = {}
+
+local function bakahshhshshs()
+    if antioob then
+        for _, court in pairs(workspace.Courts:GetChildren()) do
+            local borders = court:FindFirstChild("CourtBorders")
+            if borders then
+                originalBorders[court.Name] = borders:Clone()
+                borders:Destroy()
+            end
+        end
+    else
+        for courtName, borders in pairs(originalBorders) do
+            local court = workspace.Courts:FindFirstChild(courtName)
+            if court and not court:FindFirstChild("CourtBorders") then
+                borders:Clone().Parent = court
+            end
+        end
+    end
+end
+
+AntiGroupBox:AddToggle("antioobToggle", {
+    Text = "OOB ",
+    Default = false,
+    Callback = function(value)
+        antioob = value
+        bakahshhshshs()
+    end,
+})
+
+-- Dribble Glide
+local DribbleGroupBox = Tabs.Main:AddLeftGroupbox("Dribble")
+getgenv().dribbleglide = false
+getgenv().dribbleglidedistance = 5
+
+local function handleDribbleGlide()
+    while dribbleglide and task.wait() do
+        local player = game:GetService("Players").LocalPlayer
+        if not player then continue end
+        
+        local character = player.Character
+        if not character then continue end
+        
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+        local rootPart = character:FindFirstChild("HumanoidRootPart")
+        if not humanoid or not rootPart then continue end
+        
+        if player.Values and player.Values.Dribbling and player.Values.Dribbling.Value then
+            local moveDirection = humanoid.MoveDirection
+            if moveDirection.Magnitude > 0 then
+                local smoothness = 0.3
+                local targetPosition = rootPart.Position + (moveDirection * dribbleglidedistance * 0.1)
+                rootPart.CFrame = rootPart.CFrame:Lerp(CFrame.new(targetPosition, targetPosition + moveDirection), smoothness)
+            end
+        end
+    end
+end
+
+DribbleGroupBox:AddToggle("dribbleglideToggle", {
+    Text = "Dribble Glide",
+    Default = false,
+    Callback = function(value)
+        dribbleglide = value
+        if value then
+            task.spawn(handleDribbleGlide)
+        end
+    end,
+})
+
+DribbleGroupBox:AddSlider("dribbleglideSlider", {
+    Text = "range",
+    Default = 5,
+    Min = 0,
+    Max = 35,
+    Rounding = 0,
+    Callback = function(value)
+        dribbleglidedistance = value
+    end,
+})
+
+-- Speed Features
+local SpeedGroupBox = Tabs.Main:AddRightGroupbox("Speed")
+getgenv().walkspeedEnabled = false
+getgenv().walkspeedValue = 16
+getgenv().cframespeedEnabled = false
+getgenv().cframespeedValue = 5
+
+local function handleWalkSpeed()
+    while walkspeedEnabled do
+        local player = game:GetService("Players").LocalPlayer
+        if player and player.Character then
+            local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
+            if humanoid then
+                humanoid.WalkSpeed = walkspeedValue
+            end
+        end
+        task.wait()
+    end
+end
+
+local function bsjxhxndjdjd()
+    while cframespeedEnabled do
+        local player = game:GetService("Players").LocalPlayer
+        if player and player.Character then
+            local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
+            local rootPart = player.Character:FindFirstChild("HumanoidRootPart")
+            if humanoid and rootPart then
+                local moveDirection = humanoid.MoveDirection
+                if moveDirection.Magnitude > 0 then
+                    local targetPosition = rootPart.Position + (moveDirection * cframespeedValue)
+                    rootPart.CFrame = CFrame.new(rootPart.Position, targetPosition)
+                end
+            end
+        end
+        task.wait()
+    end
+end
+
+SpeedGroupBox:AddToggle("walkspeedToggle", {
+    Text = "WalkSpeed",
+    Default = false,
+    Callback = function(value)
+        walkspeedEnabled = value
+        if value then
+            task.spawn(handleWalkSpeed)
+        end
+    end,
+})
+
+SpeedGroupBox:AddSlider("walkspeedSlider", {
+    Text = "Speed",
+    Default = 16,
+    Min = 1,
+    Max = 50,
+    Rounding = 0,
+    Callback = function(value)
+        walkspeedValue = value
+    end,
+})
+
+SpeedGroupBox:AddToggle("cframespeedToggle", {
+    Text = "i just added this",
+    Default = false,
+    Callback = function(value)
+        cframespeedEnabled = value
+        if value then
+            task.spawn(bsjxhxndjdjd)
+        end
+    end,
+})
+
+SpeedGroupBox:AddSlider("cframespeedSlider", {
+    Text = "Speed",
+    Default = 5,
+    Min = 1,
+    Max = 50,
+    Rounding = 0,
+    Callback = function(value)
+        cframespeedValue = value
+    end,
+})
+
+-- FPS Settings in Misc tab
+local FPSGroupBox = Tabs.Misc:AddLeftGroupbox("FPS")
+getgenv().fpsCapEnabled = false
+getgenv().fpsCapValue = 60
+
+FPSGroupBox:AddToggle("fpsCapToggle", {
+    Text = "FPS Cap",
+    Default = false,
+    Callback = function(value)
+        fpsCapEnabled = value
+        if value then
+            setfpscap(fpsCapValue)
+        else
+            setfpscap(0)
+        end
+    end,
+})
+
+FPSGroupBox:AddSlider("fpsCapSlider", {
+    Text = "Cap",
+    Default = 60,
+    Min = 1,
+    Max = 240,
+    Rounding = 0,
+    Callback = function(value)
+        fpsCapValue = value
+        if fpsCapEnabled then
+            setfpscap(value)
+        end
+    end,
+})
+
+Library:OnUnload(function()
+    if greenConnection then greenConnection:Disconnect() end
+    if antioob then
+        antioob = false
+        bakahshhshshs()
+    end
+end)
+
+    
+
+
+
+-- Auto Green
+local AutoGroupBox = Tabs.Main:AddLeftGroupbox("Auto green")
+getgenv().autogreen = false
+getgenv().greenConnection = nil
+
+local function newAutoGreen()
+    while autogreen do
+        local player = game:GetService("Players").LocalPlayer
+        if not player then task.wait(0.5) continue end
+        
+        local character = player.Character
+        if not character then character = player.CharacterAdded:Wait() end
+        
+        local shotMeter = character:FindFirstChild("ShotMeter")
+        if not shotMeter then task.wait(0.5) continue end
+        
+        local shootEvent = game:GetService("ReplicatedStorage").Events.Shoot
+        
+        if greenConnection then greenConnection:Disconnect() end
+        
+        greenConnection = shotMeter:GetPropertyChangedSignal("Enabled"):Connect(function()
+            if shotMeter.Enabled then
+                task.wait(0.05)
+                for i = 1, 3 do
+                    shootEvent:FireServer(false, -0.98, true)
+                    task.wait(0.02)
+                end
+            end
+        end)
+        
+        task.wait(0.1)
+    end
+end
+
+AutoGroupBox:AddToggle("autogreenToggle", {
+    Text = "full Green",
+    Default = false,
+    Callback = function(value)
+        autogreen = value
+        if value then
+            task.spawn(newAutoGreen)
+        elseif greenConnection then
+            greenConnection:Disconnect()
+            greenConnection = nil
+        end
+    end,
+})
+
+-- Anti OOB
+local AntiGroupBox = Tabs.Main:AddRightGroupbox("Anti")
+getgenv().antioob = false
+getgenv().originalBorders = {}
+
+local function bakahshhshshs()
+    if antioob then
+        for _, court in pairs(workspace.Courts:GetChildren()) do
+            local borders = court:FindFirstChild("CourtBorders")
+            if borders then
+                originalBorders[court.Name] = borders:Clone()
+                borders:Destroy()
+            end
+        end
+    else
+        for courtName, borders in pairs(originalBorders) do
+            local court = workspace.Courts:FindFirstChild(courtName)
+            if court and not court:FindFirstChild("CourtBorders") then
+                borders:Clone().Parent = court
+            end
+        end
+    end
+end
+
+AntiGroupBox:AddToggle("antioobToggle", {
+    Text = "OOB ",
+    Default = false,
+    Callback = function(value)
+        antioob = value
+        bakahshhshshs()
+    end,
+})
+
+-- Dribble Glide
+local DribbleGroupBox = Tabs.Main:AddLeftGroupbox("Dribble")
+getgenv().dribbleglide = false
+getgenv().dribbleglidedistance = 5
+
+local function handleDribbleGlide()
+    while dribbleglide and task.wait() do
+        local player = game:GetService("Players").LocalPlayer
+        if not player then continue end
+        
+        local character = player.Character
+        if not character then continue end
+        
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+        local rootPart = character:FindFirstChild("HumanoidRootPart")
+        if not humanoid or not rootPart then continue end
+        
+        if player.Values and player.Values.Dribbling and player.Values.Dribbling.Value then
+            local moveDirection = humanoid.MoveDirection
+            if moveDirection.Magnitude > 0 then
+                local smoothness = 0.3
+                local targetPosition = rootPart.Position + (moveDirection * dribbleglidedistance * 0.1)
+                rootPart.CFrame = rootPart.CFrame:Lerp(CFrame.new(targetPosition, targetPosition + moveDirection), smoothness)
+            end
+        end
+    end
+end
+
+DribbleGroupBox:AddToggle("dribbleglideToggle", {
+    Text = "Dribble Glide",
+    Default = false,
+    Callback = function(value)
+        dribbleglide = value
+        if value then
+            task.spawn(handleDribbleGlide)
+        end
+    end,
+})
+
+DribbleGroupBox:AddSlider("dribbleglideSlider", {
+    Text = "range",
+    Default = 5,
+    Min = 0,
+    Max = 35,
+    Rounding = 0,
+    Callback = function(value)
+        dribbleglidedistance = value
+    end,
+})
+
+-- Speed Features
+local SpeedGroupBox = Tabs.Main:AddRightGroupbox("Speed")
+getgenv().walkspeedEnabled = false
+getgenv().walkspeedValue = 16
+getgenv().cframespeedEnabled = false
+getgenv().cframespeedValue = 5
+
+local function handleWalkSpeed()
+    while walkspeedEnabled do
+        local player = game:GetService("Players").LocalPlayer
+        if player and player.Character then
+            local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
+            if humanoid then
+                humanoid.WalkSpeed = walkspeedValue
+            end
+        end
+        task.wait()
+    end
+end
+
+local function bsjxhxndjdjd()
+    while cframespeedEnabled do
+        local player = game:GetService("Players").LocalPlayer
+        if player and player.Character then
+            local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
+            local rootPart = player.Character:FindFirstChild("HumanoidRootPart")
+            if humanoid and rootPart then
+                local moveDirection = humanoid.MoveDirection
+                if moveDirection.Magnitude > 0 then
+                    local targetPosition = rootPart.Position + (moveDirection * cframespeedValue)
+                    rootPart.CFrame = CFrame.new(rootPart.Position, targetPosition)
+                end
+            end
+        end
+        task.wait()
+    end
+end
+
+SpeedGroupBox:AddToggle("walkspeedToggle", {
+    Text = "WalkSpeed",
+    Default = false,
+    Callback = function(value)
+        walkspeedEnabled = value
+        if value then
+            task.spawn(handleWalkSpeed)
+        end
+    end,
+})
+
+SpeedGroupBox:AddSlider("walkspeedSlider", {
+    Text = "Speed",
+    Default = 16,
+    Min = 1,
+    Max = 50,
+    Rounding = 0,
+    Callback = function(value)
+        walkspeedValue = value
+    end,
+})
+
+SpeedGroupBox:AddToggle("cframespeedToggle", {
+    Text = "i just added this",
+    Default = false,
+    Callback = function(value)
+        cframespeedEnabled = value
+        if value then
+            task.spawn(bsjxhxndjdjd)
+        end
+    end,
+})
+
+SpeedGroupBox:AddSlider("cframespeedSlider", {
+    Text = "Speed",
+    Default = 5,
+    Min = 1,
+    Max = 50,
+    Rounding = 0,
+    Callback = function(value)
+        cframespeedValue = value
+    end,
+})
+
+-- FPS Settings in Misc tab
+local FPSGroupBox = Tabs.Misc:AddLeftGroupbox("FPS")
+getgenv().fpsCapEnabled = false
+getgenv().fpsCapValue = 60
+
+FPSGroupBox:AddToggle("fpsCapToggle", {
+    Text = "FPS Cap",
+    Default = false,
+    Callback = function(value)
+        fpsCapEnabled = value
+        if value then
+            setfpscap(fpsCapValue)
+        else
+            setfpscap(0)
+        end
+    end,
+})
+
+FPSGroupBox:AddSlider("fpsCapSlider", {
+    Text = "Cap",
+    Default = 60,
+    Min = 1,
+    Max = 240,
+    Rounding = 0,
+    Callback = function(value)
+        fpsCapValue = value
+        if fpsCapEnabled then
+            setfpscap(value)
+        end
+    end,
+})
+
+Library:OnUnload(function()
+    if greenConnection then greenConnection:Disconnect() end
+    if antioob then
+        antioob = false
+        bakahshhshshs()
+    end
+end)
+-- // Spinbot
+local spinConnection
+local spinStrength = 10
+local spinAngle = 0
+MiscTab:CreateSlider({
+    Name = "Spinbot Strength",
+    Range = {1, 30},
+    Increment = 1,
+    Suffix = "Power",
+    CurrentValue = 10,
+    Flag = "SpinStrength",
+    Callback = function(Value)
+        spinStrength = Value
+    end,
+})
+MiscTab:CreateToggle({
+    Name = "Spinbot",
+    CurrentValue = false,
+    Flag = "Spinbot",
+    Callback = function(Value)
+        if Value then
+            spinConnection = RunService.RenderStepped:Connect(function(deltaTime)
+                if hrp then
+                    spinAngle = spinAngle + (spinStrength * deltaTime)
+                    hrp.CFrame = CFrame.new(hrp.Position) * CFrame.Angles(0, spinAngle, 0)
+                end
+            end)
+        else
+            if spinConnection then
+                spinConnection:Disconnect()
+                spinConnection = nil
+            end
+            spinAngle = 0
+        end
+    end,
+})
