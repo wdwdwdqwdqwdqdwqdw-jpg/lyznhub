@@ -17,7 +17,58 @@ getgenv().Tabs = {
     misc = Window:AddTab("Misc", "settings"),
     Settings = Window:AddTab("UI Settings", "settings"),
 }
+-- Auto Guard Closest
+local autoGuardEnabled = false
+local guardLoop
 
+local function getClosestPlayer()
+    local player = game.Players.LocalPlayer
+    local closestDist = math.huge
+    local closestPlayer = nil
+
+    for _, plr in pairs(game.Players:GetPlayers()) do
+        if plr ~= player and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+            local dist = (player.Character.HumanoidRootPart.Position - plr.Character.HumanoidRootPart.Position).Magnitude
+            if dist < closestDist then
+                closestDist = dist
+                closestPlayer = plr
+            end
+        end
+    end
+    return closestPlayer
+end
+
+local function startAutoGuard()
+    local player = game.Players.LocalPlayer
+    guardLoop = game:GetService("RunService").RenderStepped:Connect(function()
+        if autoGuardEnabled and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+            local hrp = player.Character.HumanoidRootPart
+            local target = getClosestPlayer()
+            if target and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
+                local targetHRP = target.Character.HumanoidRootPart
+                -- Move slightly in front of the target
+                local offset = targetHRP.CFrame.LookVector * 2
+                hrp.CFrame = CFrame.new(targetHRP.Position + offset, targetHRP.Position)
+            end
+        end
+    end)
+end
+
+-- Add toggle to Main tab
+local GuardGroupBox = Tabs.Main:AddLeftGroupbox("Auto Guard")
+GuardGroupBox:AddToggle("autoGuardToggle", {
+    Text = "Auto Guard",
+    Default = false,
+    Callback = function(value)
+        autoGuardEnabled = value
+        if value then
+            startAutoGuard()
+        elseif guardLoop then
+            guardLoop:Disconnect()
+            guardLoop = nil
+        end
+    end,
+})
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
